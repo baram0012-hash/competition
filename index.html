@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="ko" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>울산여상 1학년 반별 대항전 | 실시간 대진표</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Noto Sans KR"', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { font-family: 'Noto Sans KR', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background-image:
+        radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.14) 0px, transparent 45%),
+        radial-gradient(at 100% 0%, rgba(249, 115, 22, 0.14) 0px, transparent 45%),
+        radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.10) 0px, transparent 50%);
+      background-attachment: fixed;
+    }
+    .dark body {
+      background-image:
+        radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.22) 0px, transparent 45%),
+        radial-gradient(at 100% 0%, rgba(234, 88, 12, 0.18) 0px, transparent 45%),
+        radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.12) 0px, transparent 50%);
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+    }
+    .dark .glass {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marquee 30s linear infinite;
+    }
+    .marquee-track:hover { animation-play-state: paused; }
+
+    .bar-fill { transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translate(-50%, 14px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: slideUpFade 0.25s ease-out forwards; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 9999px; }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+  <!-- 상단 LED 전광판 롤링 응원 메시지 -->
+  <div class="bg-slate-950 text-white text-xs sm:text-sm py-2 overflow-hidden border-b border-slate-800 relative z-40">
+    <div class="flex items-center">
+      <div class="shrink-0 z-10 bg-gradient-to-r from-rose-600 to-orange-500 text-white text-[10px] font-black px-2.5 py-1 rounded-r-full shadow mr-3 flex items-center gap-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+        LIVE 응원
+      </div>
+      <div class="overflow-hidden flex-1">
+        <div id="marqueeTrack" class="marquee-track flex items-center gap-10 font-bold tracking-tight"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 헤더 -->
+  <header class="sticky top-0 z-30 glass shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-orange-500 flex items-center justify-center text-white text-lg shadow-lg shrink-0">🏆</div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-black truncate tracking-tight">울산여상 1학년 반별 대항전</h1>
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <span id="syncStatusDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="syncStatusText">실시간 저장 (로컬 모드)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0 no-print">
+          <button id="themeToggleBtn" class="w-9 h-9 rounded-xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-base hover:scale-105 transition" title="다크/라이트 전환">
+            <span id="themeIcon">🌙</span>
+          </button>
+          <button id="adminToggleBtn" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 shadow-sm bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+            <span id="adminIcon">👀</span>
+            <span id="adminLabel">학생 뷰</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 네비게이션 탭 (기본 활성: 대진표 트리) -->
+      <nav class="flex items-center gap-1.5 mt-3 overflow-x-auto pb-0.5 no-print">
+        <button data-tab="tree" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+          <span>🌿</span><span>대진표 트리</span>
+        </button>
+        <button data-tab="schedule" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+          <span>📅</span><span>경기 일정</span>
+        </button>
+        <button data-tab="ranking" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+          <span>🏆</span><span>종합 순위</span>
+        </button>
+        <button data-tab="cheer" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+          <span>💬</span><span>응원 보드</span>
+          <span id="cheerCountBadge" class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-5 space-y-5 pb-16">
+
+    <!-- 상단 요약 벤토 그리드 -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div id="nextMatchCard" class="md:col-span-2 rounded-3xl p-5 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white shadow-xl relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-orange-500/20 blur-2xl"></div>
+        <div class="absolute -left-8 -bottom-8 w-40 h-40 rounded-full bg-blue-500/20 blur-2xl"></div>
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-black animate-pulse">NEXT MATCH</span>
+              <span id="nextMatchMeta" class="text-xs font-bold text-blue-200">12/30(수) 5교시 · 13:40~14:30</span>
+            </div>
+            <h2 id="nextMatchTitle" class="text-xl sm:text-2xl font-black tracking-tight">피구 8강 1경기 · 2반 vs 4반</h2>
+            <p id="nextMatchSub" class="text-xs text-slate-300">원래수업 102 · 4-2호 공인구</p>
+          </div>
+            <h2 id="nextMatchTitle" class="text-xl sm:text-2xl font-black tracking-tight">피구 8강 2경기 · 3반 vs 5반</h2>
+            <p id="nextMatchSub" class="text-xs text-slate-300">원래수업 103 · 4-2호 공인구</p>
+          </div>
+          <button id="goToScheduleBtn" class="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs sm:text-sm font-extrabold transition shrink-0">
+            경기 일정 보기 →
+          </button>
+        </div>
+      </div>
+
+      <div class="glass rounded-3xl p-5 shadow-sm flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">사전 경기 &amp; 부전승</h3>
+          <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">1~9반 참가</span>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-orange-500/10 border border-orange-500/20">
+            <span class="font-bold text-orange-700 dark:text-orange-300">🔥 피구</span>
+            <span class="font-extrabold">2반 <span class="px-1 py-0.5 rounded bg-emerald-600 text-white text-[10px]">승</span>(vs8반) · 4반 부전승</span>
+          </div>
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20">
+            <span class="font-bold text-blue-700 dark:text-blue-300">🏐 빅발리볼</span>
+            <span class="font-extrabold">8반 <span class="px-1 py-0.5 rounded bg-emerald-600 text-white text-[10px]">승</span>(vs2반) · 7반 부전승</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 관리자 전용 퀵 바 -->
+    <section id="adminQuickBar" class="hidden glass rounded-2xl p-4 border-2 border-amber-400/70 shadow-md space-y-3 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-xs font-black">관리자 모드</span>
+          <span class="text-xs font-bold text-slate-600 dark:text-slate-300">점수 수정(+/-), 경기 종료(자동 진출), 응원글 삭제, 공지 수정이 가능합니다.</span>
+        </div>
+        <button id="resetAllBtn" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-extrabold transition">
+          전체 초기화
+        </button>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="cheerMessageInput" type="text" placeholder="전광판 기본 공지 문구..." class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-400" />
+        <button id="saveCheerBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-extrabold transition shrink-0">
+          공지 반영
+        </button>
+      </div>
+    </section>
+
+    <!-- 탭 1 (기본 활성): 대진표 트리 -->
+    <section id="view-tree" class="space-y-4">
+      <div class="glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="treeFilterAllBtn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5">
+            <span>👀</span><span>전체 보기</span>
+          </button>
+          <button id="treeFilterDodgeBtn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5">
+            <span>🔥</span><span>피구만 보기</span>
+          </button>
+          <button id="treeFilterVolleyBtn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5">
+            <span>🏐</span><span>빅발리볼만 보기</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="hidden sm:inline-block text-[11px] font-bold text-slate-500 dark:text-slate-400">모바일에서는 좌우 스크롤로 확인하세요</span>
+          <button id="printTreeBtn" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-extrabold flex items-center gap-1.5 hover:opacity-90 transition">
+            <span>🖨️</span><span>인쇄</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 명시적 독립 DOM 컨테이너 2개: 피구 & 빅발리볼 -->
+      <div class="space-y-6">
+        <div id="tree-dodgeball" class="glass rounded-3xl p-4 sm:p-6 shadow-sm min-h-[420px]"></div>
+        <div id="tree-volleyball" class="glass rounded-3xl p-4 sm:p-6 shadow-sm min-h-[420px]"></div>
+      </div>
+    </section>
+
+    <!-- 탭 2: 경기 일정 -->
+    <section id="view-schedule" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-black">📅 경기 일정 및 스코어 (실제 수업 시간 기준)</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">12/30(수) 오후 ~ 1/6(수) 총 15교시 (예비 시간 포함) · 관리자 모드에서 점수 입력 및 경기 종료 처리</p>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs font-bold no-print">
+          <button data-sfilter="all" class="sched-filter px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900">전체</button>
+          <button data-sfilter="dodgeball" class="sched-filter px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">🔥 피구</button>
+          <button data-sfilter="bigvolley" class="sched-filter px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">🏐 빅발리볼</button>
+        </div>
+      </div>
+      <div id="scheduleTimeline" class="space-y-4"></div>
+    </section>
+
+    <!-- 탭 3: 종합 순위 -->
+    <section id="view-ranking" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-black">🏆 종합 순위 배점 기준</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">피구 + 빅발리볼 최종 순위 점수를 자동 합산합니다.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300">
+            <span>1위</span>
+            <input id="pt1" type="number" min="0" class="pt-input w-12 bg-white dark:bg-slate-900 rounded-lg px-1.5 py-0.5 text-center font-black" />
+            <span>점</span>
+          </label>
+          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-500/15 border border-slate-500/30">
+            <span>2위</span>
+            <input id="pt2" type="number" min="0" class="pt-input w-12 bg-white dark:bg-slate-900 rounded-lg px-1.5 py-0.5 text-center font-black" />
+            <span>점</span>
+          </label>
+          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500/15 border border-orange-500/30 text-orange-800 dark:text-orange-300">
+            <span>3위</span>
+            <input id="pt3" type="number" min="0" class="pt-input w-12 bg-white dark:bg-slate-900 rounded-lg px-1.5 py-0.5 text-center font-black" />
+            <span>점</span>
+          </label>
+          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-800 dark:text-blue-300">
+            <span>4위</span>
+            <input id="pt4" type="number" min="0" class="pt-input w-12 bg-white dark:bg-slate-900 rounded-lg px-1.5 py-0.5 text-center font-black" />
+            <span>점</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="podiumGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+      <div class="glass rounded-3xl overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-100/80 dark:bg-slate-800/80 text-[11px] uppercase font-extrabold text-slate-500 dark:text-slate-400">
+              <tr>
+                <th class="px-4 py-3 text-center w-16">순위</th>
+                <th class="px-4 py-3">반</th>
+                <th class="px-4 py-3 text-center">🔥 피구</th>
+                <th class="px-4 py-3 text-center">🏐 빅발리볼</th>
+                <th class="px-4 py-3 min-w-[160px]">총점</th>
+              </tr>
+            </thead>
+            <tbody id="rankingTbody" class="divide-y divide-slate-200/70 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 탭 4: 응원 보드 -->
+    <section id="view-cheer" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="glass rounded-3xl p-5 shadow-sm space-y-4 h-fit">
+          <div>
+            <h2 class="text-lg font-black flex items-center gap-2">💬 우리 반 응원 남기기</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">남긴 응원글은 채팅 보드와 <b>상단 LED 전광판</b>에 <b>[반] 실명: 응원글</b> 형태로 즉시 표시됩니다!</p>
+          </div>
+          <form id="cheerForm" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">응원할 반</label>
+                <select id="cheerClassSelect" class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="1반">1반</option>
+                  <option value="2반">2반</option>
+                  <option value="3반">3반</option>
+                  <option value="4반">4반</option>
+                  <option value="5반">5반</option>
+                  <option value="6반">6반</option>
+                  <option value="7반">7반</option>
+                  <option value="8반">8반</option>
+                  <option value="9반">9반</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">실명 (필수)</label>
+                <input id="cheerNameInput" type="text" maxlength="10" placeholder="예: 김민지" required class="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-extrabold text-slate-500 dark:text-slate-400">응원 메시지 (필수)</label>
+                <span id="cheerCharCount" class="text-[10px] font-bold text-slate-400">0 / 100</span>
+              </div>
+              <textarea id="cheerTextInput" rows="3" maxlength="100" placeholder="예: 1학년 2반 피구 우승 가보자고!! 화이팅🔥" required class="w-full px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-600 to-orange-500 hover:opacity-95 text-white text-sm font-black shadow-lg transition">
+              전광판에 응원 올리기 🚀
+            </button>
+          </form>
+          <div class="p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-800/60 text-[11px] font-semibold text-slate-500 dark:text-slate-400 leading-relaxed">
+            ⚠️ 바른 말, 고운 말을 사용해 주세요. 실명으로 게시되며, 부적절한 글은 선생님이 삭제할 수 있습니다.
+          </div>
+        </div>
+
+        <div class="lg:col-span-2 glass rounded-3xl p-5 shadow-sm flex flex-col gap-3 min-h-[420px]">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-700/70 pb-3">
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-black">실시간 응원 피드</h3>
+              <span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-black" id="cheerFeedCount">0개</span>
+            </div>
+            <button id="cheerSortBtn" class="px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-xs font-bold hover:opacity-80 transition">
+              최신순 ↓
+            </button>
+          </div>
+          <div id="cheerFeedList" class="flex-1 space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 관리자 PIN 모달 -->
+  <div id="pinModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="glass bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-xs w-full p-6 space-y-4">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-500/20 text-amber-500 flex items-center justify-center text-2xl">🔐</div>
+        <h3 class="text-lg font-black">선생님(관리자) 인증</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">기본 PIN 번호: <b class="text-slate-800 dark:text-white">1234</b></p>
+      </div>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-center text-2xl font-black tracking-[0.5em] outline-none focus:ring-2 focus:ring-amber-400" />
+      <div class="flex gap-2">
+        <button id="pinCancelBtn" class="flex-1 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-extrabold">취소</button>
+        <button id="pinSubmitBtn" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 확인 모달 -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="glass bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-xs w-full p-6 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-black">확인</h3>
+      <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+      <div class="flex gap-2 justify-end">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-extrabold">취소</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+  <script type="module">
+    // [선택] Firebase Realtime Database 설정 (비워두면 localStorage로 자동 작동)
+    const firebaseConfig = {
+     apiKey: "AIzaSyCJey4ScmEf6l8x2gnBwqQm39tcXvM4sCA",
+  authDomain: "competition-9b101.firebaseapp.com",
+  databaseURL: "https://competition-9b101-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "competition-9b101",
+  storageBucket: "competition-9b101.firebasestorage.app",
+  messagingSenderId: "1043459596890",
+  appId: "1:1043459596890:web:aa50fb0bd9b6c1ecaeee63",
+  measurementId: "G-LCSGY5SWZK"
+    };
+
+    const ADMIN_PIN = '1234';
+    const STORAGE_KEY = 'ugch_1st_tournament_v5';
+    const CHEERS_STORAGE_KEY = 'ugch_1st_cheers_v2';
+    const DB_PATH = 'ugch_tournament/state';
+    const CHEERS_PATH = 'cheers';
+
+    let dbApi = null;
+    let useFirebase = false;
+    let isAdmin = false;
+    let activeTab = 'tree'; // 기본 활성 탭: 대진표 트리
+    let treeFilter = 'all'; // 'all' | 'dodgeball' | 'bigvolley'
+    let scheduleFilter = 'all';
+    let cheerNewestFirst = true;
+    let confirmCallback = null;
+
+    const CLASS_COLORS = {
+      '1반': 'bg-rose-500 text-white',
+      '2반': 'bg-orange-500 text-white',
+      '3반': 'bg-amber-500 text-white',
+      '4반': 'bg-emerald-500 text-white',
+      '5반': 'bg-teal-500 text-white',
+      '6반': 'bg-cyan-500 text-white',
+      '7반': 'bg-blue-600 text-white',
+      '8반': 'bg-indigo-600 text-white',
+      '9반': 'bg-purple-600 text-white'
+    };
+
+    function createDefaultCheers() {
+      const now = Date.now();
+      return [
+        { id: 'c1', className: '2반', name: '김서연', text: '피구 사전경기 승리! 이 기세로 우승까지 가보자고🔥', ts: now - 1000 * 60 * 18 },
+        { id: 'c2', className: '8반', name: '박지민', text: '빅발리볼 8반 승리 확정! 서브 에이스 기대할게🏐', ts: now - 1000 * 60 * 12 },
+        { id: 'c3', className: '4반', name: '이하윤', text: '피구 부전승 파워! 응원단 목소리 제일 크게 낼게🙌', ts: now - 1000 * 60 * 7 },
+        { id: 'c4', className: '7반', name: '정수아', text: '빅발리볼 7반 부전승 직행~ 다치지 말고 파이팅💙', ts: now - 1000 * 60 * 3 }
+      ];
+    }
+
+    function createInitialState() {
+      return {
+        cheerMessage: '🏆 울산여상 1학년 반별 대항전! 페어플레이로 멋진 경기를 펼쳐주세요! · 피구 & 빅발리볼 12/30(수) 오후~1/6(수)',
+        pointsConfig: { first: 40, second: 30, third: 20, fourth: 10 },
+        matches: {
+          // 사전 경기
+          d_pre: { id: 'd_pre', sport: 'dodgeball', label: '사전경기', team1: '2반', team2: '8반', winner: '2반', completed: true },
+          v_pre: { id: 'v_pre', sport: 'bigvolley', label: '사전경기', team1: '2반', team2: '8반', winner: '8반', completed: true },
+
+          // 피구 (dodgeball) - 12/30(수) 오후 ~ 1/6(수) 확정 일정
+          d_q1: { id: 'd_q1', sport: 'dodgeball', round: '8강', label: '8강 1경기', date: '12/30(수)', dayLabel: '12월 30일 (수)', period: '5교시', time: '13:40~14:30', origClass: '원래수업 102', team1: '2반', team2: '4반', note1: '사전승', note2: '부전승', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'd_s1', nextSlot: 'team1' },
+          d_q2: { id: 'd_q2', sport: 'dodgeball', round: '8강', label: '8강 2경기', date: '12/31(목)', dayLabel: '12월 31일 (목)', period: '5교시', time: '13:40~14:30', origClass: '원래수업 103', team1: '3반', team2: '5반', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'd_s1', nextSlot: 'team2' },
+          d_q3: { id: 'd_q3', sport: 'dodgeball', round: '8강', label: '8강 3경기', date: '1/4(월)', dayLabel: '1월 4일 (월)', period: '2교시', time: '09:50~10:40', origClass: '원래수업 107', team1: '7반', team2: '6반', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'd_s2', nextSlot: 'team1' },
+          d_q4: { id: 'd_q4', sport: 'dodgeball', round: '8강', label: '8강 4경기', date: '12/31(목)', dayLabel: '12월 31일 (목)', period: '3교시', time: '10:50~11:40', origClass: '원래수업 101', team1: '1반', team2: '9반', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'd_s2', nextSlot: 'team2' },
+          d_s1: { id: 'd_s1', sport: 'dodgeball', round: '4강', label: '준결승 1', date: '1/5(화)', dayLabel: '1월 5일 (화)', period: '2교시', time: '09:50~10:40', origClass: '원래수업 105', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'd_final', nextSlot: 'team1', loserMatch: 'd_third', loserSlot: 'team1' },
+          d_s2: { id: 'd_s2', sport: 'dodgeball', round: '4강', label: '준결승 2', date: '1/5(화)', dayLabel: '1월 5일 (화)', period: '3교시', time: '10:50~11:40', origClass: '원래수업 106', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'd_final', nextSlot: 'team2', loserMatch: 'd_third', loserSlot: 'team2' },
+          d_third: { id: 'd_third', sport: 'dodgeball', round: '3·4위전', label: '3·4위전', date: '1/6(수)', dayLabel: '1월 6일 (수)', period: '2교시', time: '09:50~10:40', origClass: '원래수업 103', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false },
+          d_final: { id: 'd_final', sport: 'dodgeball', round: '결승', label: '최종 결승', date: '1/6(수)', dayLabel: '1월 6일 (수)', period: '2교시', time: '09:50~10:40', origClass: '원래수업 103', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false },
+
+          // 빅발리볼 (bigvolley) - 12/30(수) 오후 ~ 1/6(수) 확정 일정
+          v_q1: { id: 'v_q1', sport: 'bigvolley', round: '8강', label: '8강 1경기', date: '1/4(월)', dayLabel: '1월 4일 (월)', period: '3교시', time: '10:50~11:40', origClass: '원래수업 108', team1: '8반', team2: '7반', note1: '사전승', note2: '부전승', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'v_s1', nextSlot: 'team1' },
+          v_q2: { id: 'v_q2', sport: 'bigvolley', round: '8강', label: '8강 2경기', date: '1/4(월)', dayLabel: '1월 4일 (월)', period: '5교시', time: '13:40~14:30', origClass: '원래수업 105', team1: '5반', team2: '3반', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'v_s1', nextSlot: 'team2' },
+          v_q3: { id: 'v_q3', sport: 'bigvolley', round: '8강', label: '8강 3경기', date: '12/31(목)', dayLabel: '12월 31일 (목)', period: '6교시', time: '14:40~15:30', origClass: '원래수업 104', team1: '4반', team2: '6반', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'v_s2', nextSlot: 'team1' },
+          v_q4: { id: 'v_q4', sport: 'bigvolley', round: '8강', label: '8강 4경기', date: '1/4(월)', dayLabel: '1월 4일 (월)', period: '6교시', time: '14:40~15:30', origClass: '원래수업 109', team1: '9반', team2: '1반', score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'v_s2', nextSlot: 'team2' },
+          v_s1: { id: 'v_s1', sport: 'bigvolley', round: '4강', label: '준결승 1', date: '1/5(화)', dayLabel: '1월 5일 (화)', period: '5교시', time: '13:40~14:30', origClass: '원래수업 102', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'v_final', nextSlot: 'team1', loserMatch: 'v_third', loserSlot: 'team1' },
+          v_s2: { id: 'v_s2', sport: 'bigvolley', round: '4강', label: '준결승 2', date: '1/5(화)', dayLabel: '1월 5일 (화)', period: '6교시', time: '14:40~15:30', origClass: '원래수업 108', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false, nextMatch: 'v_final', nextSlot: 'team2', loserMatch: 'v_third', loserSlot: 'team2' },
+          v_third: { id: 'v_third', sport: 'bigvolley', round: '3·4위전', label: '3·4위전', date: '1/6(수)', dayLabel: '1월 6일 (수)', period: '3교시', time: '10:50~11:40', origClass: '원래수업 106', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false },
+          v_final: { id: 'v_final', sport: 'bigvolley', round: '결승', label: '최종 결승', date: '1/6(수)', dayLabel: '1월 6일 (수)', period: '3교시', time: '10:50~11:40', origClass: '원래수업 106', team1: null, team2: null, score1: 0, score2: 0, winner: null, completed: false }
+        }
+      };
+    }
+
+    const SCHEDULE_ORDER = [
+      'd_q1',
+      'd_q4', 'd_q2', 'v_q3',
+      'd_q3', 'v_q1', 'v_q2', 'v_q4',
+      'd_s1', 'd_s2', 'v_s1', 'v_s2',
+      'd_third', 'd_final', 'v_third', 'v_final'
+    ];
+
+    let state = loadLocalState();
+    let cheers = loadLocalCheers();
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.matches && parsed.matches.d_pre) return parsed;
+        }
+      } catch (e) {}
+      return createInitialState();
+    }
+
+    function loadLocalCheers() {
+      try {
+        const raw = localStorage.getItem(CHEERS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return createDefaultCheers();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (useFirebase && dbApi) {
+        dbApi.set(dbApi.stateRef, state).catch(() => {});
+      }
+    }
+
+    function addCheerMessage(className, name, text) {
+      const entry = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), className, name, text, ts: Date.now() };
+      if (useFirebase && dbApi) {
+        dbApi.push(dbApi.cheersRef, { className, name, text, ts: entry.ts }).catch(() => {});
+      } else {
+        cheers.push(entry);
+        localStorage.setItem(CHEERS_STORAGE_KEY, JSON.stringify(cheers));
+        renderMarquee();
+        renderCheerFeed();
+        updateCheerBadge();
+      }
+    }
+
+    function deleteCheerMessage(id) {
+      if (useFirebase && dbApi) {
+        dbApi.remove(dbApi.cheerItemRef(id)).catch(() => {});
+      } else {
+        cheers = cheers.filter(c => c.id !== id);
+        localStorage.setItem(CHEERS_STORAGE_KEY, JSON.stringify(cheers));
+        renderMarquee();
+        renderCheerFeed();
+        updateCheerBadge();
+      }
+      showToast('응원 메시지가 삭제되었습니다.', 'info');
+    }
+
+    async function initFirebaseIfConfigured() {
+      if (!firebaseConfig.databaseURL || firebaseConfig.databaseURL.trim() === '') return;
+      try {
+        const [{ initializeApp }, { getDatabase, ref, onValue, set, push, remove }] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js')
+        ]);
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        dbApi = {
+          stateRef: ref(db, DB_PATH),
+          cheersRef: ref(db, CHEERS_PATH),
+          cheerItemRef: (id) => ref(db, `${CHEERS_PATH}/${id}`),
+          set, push, remove
+        };
+        useFirebase = true;
+        document.getElementById('syncStatusDot').className = 'inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        document.getElementById('syncStatusText').textContent = 'Firebase 실시간 연동 중';
+
+        onValue(dbApi.stateRef, (snap) => {
+          const val = snap.val();
+          if (val && val.matches) { state = val; localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+        });
+        onValue(dbApi.cheersRef, (snap) => {
+          const val = snap.val();
+          if (val) {
+            cheers = Object.entries(val).map(([id, item]) => ({ id, ...item }));
+            localStorage.setItem(CHEERS_STORAGE_KEY, JSON.stringify(cheers));
+            renderMarquee();
+            if (activeTab === 'cheer') renderCheerFeed();
+            updateCheerBadge();
+          }
+        });
+      } catch (e) {
+        useFirebase = false;
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatTime(ts) {
+      const d = new Date(ts || Date.now());
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const colors = { info: 'bg-slate-900 text-white border-slate-700', success: 'bg-emerald-600 text-white border-emerald-500', warning: 'bg-amber-500 text-white border-amber-400', error: 'bg-rose-600 text-white border-rose-500' };
+      const el = document.createElement('div');
+      el.className = `toast-anim px-5 py-3 rounded-2xl shadow-xl border text-xs sm:text-sm font-bold ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      box.innerHTML = '';
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2400);
+    }
+
+    function openConfirm(title, msg, cb) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = msg;
+      confirmCallback = cb;
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeConfirm() {
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    function clearDownstream(match) {
+      if (match.nextMatch && state.matches[match.nextMatch]) {
+        const next = state.matches[match.nextMatch];
+        next[match.nextSlot] = null; next.score1 = 0; next.score2 = 0; next.winner = null; next.completed = false;
+        clearDownstream(next);
+      }
+      if (match.loserMatch && state.matches[match.loserMatch]) {
+        const lm = state.matches[match.loserMatch];
+        lm[match.loserSlot] = null; lm.score1 = 0; lm.score2 = 0; lm.winner = null; lm.completed = false;
+      }
+    }
+
+    function finalizeMatch(matchId) {
+      const m = state.matches[matchId];
+      if (!m) return;
+      const s1 = Number(m.score1) || 0, s2 = Number(m.score2) || 0;
+      if (s1 === s2) { showToast('동점입니다! 승부가 난 후 점수를 입력해 주세요.', 'warning'); return; }
+      m.winner = s1 > s2 ? m.team1 : m.team2;
+      const loser = s1 > s2 ? m.team2 : m.team1;
+      m.completed = true;
+      if (m.nextMatch && state.matches[m.nextMatch]) state.matches[m.nextMatch][m.nextSlot] = m.winner;
+      if (m.loserMatch && state.matches[m.loserMatch]) state.matches[m.loserMatch][m.loserSlot] = loser;
+      saveState(); renderAll();
+      showToast(`${m.winner} 승리! 다음 라운드에 자동 진출했습니다.`, 'success');
+    }
+
+    function reopenMatch(matchId) {
+      const m = state.matches[matchId];
+      if (!m) return;
+      m.completed = false; m.winner = null; clearDownstream(m);
+      saveState(); renderAll();
+      showToast('경기를 재개했습니다.', 'info');
+    }
+
+    function renderMarquee() {
+      const track = document.getElementById('marqueeTrack');
+      const sorted = [...cheers].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 8);
+      const cheerSnippets = sorted.map(c =>
+        `<span class="inline-flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-black ${CLASS_COLORS[c.className] || 'bg-slate-600 text-white'}">[${escapeHtml(c.className)}]</span><span class="text-amber-300 font-black">${escapeHtml(c.name)}:</span><span class="text-slate-100">${escapeHtml(c.text)}</span></span>`
+      );
+      const base = `<span class="text-sky-300">${escapeHtml(state.cheerMessage)}</span>`;
+      const joined = [base, ...cheerSnippets].join('<span class="text-slate-600">•</span>');
+      track.innerHTML = `${joined}<span class="text-slate-600">•</span>${joined}`;
+    }
+
+    function updateCheerBadge() {
+      document.getElementById('cheerCountBadge').textContent = cheers.length;
+      const fc = document.getElementById('cheerFeedCount');
+      if (fc) fc.textContent = `${cheers.length}개`;
+    }
+
+    function renderAll() {
+      renderMarquee();
+      updateCheerBadge();
+
+      document.getElementById('adminIcon').textContent = isAdmin ? '🛠️' : '👀';
+      document.getElementById('adminLabel').textContent = isAdmin ? '관리자 모드' : '학생 뷰';
+      document.getElementById('adminToggleBtn').className = isAdmin
+        ? 'px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 shadow-sm bg-amber-500 text-white'
+        : 'px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 shadow-sm bg-slate-900 text-white dark:bg-white dark:text-slate-900';
+
+      const qb = document.getElementById('adminQuickBar');
+      if (isAdmin) { qb.classList.remove('hidden'); document.getElementById('cheerMessageInput').value = state.cheerMessage; }
+      else qb.classList.add('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === activeTab;
+        btn.className = active
+          ? 'tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+          : 'tab-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800';
+      });
+
+      renderNextMatchCard();
+
+      ['tree', 'schedule', 'ranking', 'cheer'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== activeTab);
+      });
+
+      if (activeTab === 'tree') renderTreeTab();
+      else if (activeTab === 'schedule') renderSchedule();
+      else if (activeTab === 'ranking') renderRanking();
+      else if (activeTab === 'cheer') renderCheerFeed();
+    }
+
+    function renderNextMatchCard() {
+      const nextId = SCHEDULE_ORDER.find(id => !state.matches[id].completed);
+      const metaEl = document.getElementById('nextMatchMeta');
+      const titleEl = document.getElementById('nextMatchTitle');
+      const subEl = document.getElementById('nextMatchSub');
+      const btn = document.getElementById('goToScheduleBtn');
+
+      if (!nextId) {
+        metaEl.textContent = '전 경기 종료';
+        titleEl.textContent = '🎉 모든 경기가 종료되었습니다!';
+        subEl.textContent = '종합 순위 탭에서 최종 우승 반을 확인하세요.';
+        btn.textContent = '종합 순위 보기 →';
+        btn.onclick = () => { activeTab = 'ranking'; renderAll(); };
+        return;
+      }
+      const m = state.matches[nextId];
+      metaEl.textContent = `${m.date} ${m.period} · ${m.time}`;
+      titleEl.textContent = `${m.sport === 'dodgeball' ? '🔥 피구' : '🏐 빅발리볼'} ${m.label} · ${m.team1 || 'TBD'} vs ${m.team2 || 'TBD'}`;
+      subEl.textContent = `${m.origClass} ${m.sport === 'dodgeball' ? '· 4-2호 공인구' : ''}`;
+      btn.textContent = '경기 일정 보기 →';
+      btn.onclick = () => { activeTab = 'schedule'; renderAll(); };
+    }
+
+    // =========================================================================
+    // 대진표 트리 (독립 컨테이너 #tree-dodgeball & #tree-volleyball)
+    // =========================================================================
+    function renderTreeTab() {
+      const btnAll = document.getElementById('treeFilterAllBtn');
+      const btnD = document.getElementById('treeFilterDodgeBtn');
+      const btnV = document.getElementById('treeFilterVolleyBtn');
+
+      btnAll.className = treeFilter === 'all'
+        ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+        : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+      btnD.className = treeFilter === 'dodgeball'
+        ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-orange-500 text-white shadow-sm'
+        : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+      btnV.className = treeFilter === 'bigvolley'
+        ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-blue-600 text-white shadow-sm'
+        : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+
+      const dodgeEl = document.getElementById('tree-dodgeball');
+      const volleyEl = document.getElementById('tree-volleyball');
+
+      dodgeEl.innerHTML = buildSportTreeHTML('dodgeball');
+      volleyEl.innerHTML = buildSportTreeHTML('bigvolley');
+
+      dodgeEl.classList.toggle('hidden', treeFilter === 'bigvolley');
+      volleyEl.classList.toggle('hidden', treeFilter === 'dodgeball');
+    }
+
+    function buildSportTreeHTML(sport) {
+      const isDodge = sport === 'dodgeball';
+      const p = isDodge ? 'd' : 'v';
+      const accent = isDodge ? '#f97316' : '#2563eb';
+      const accentSoft = isDodge ? 'rgba(249,115,22,0.16)' : 'rgba(37,99,235,0.16)';
+      const isDark = document.documentElement.classList.contains('dark');
+      const cardBg = isDark ? '#0f172a' : '#ffffff';
+      const textMain = isDark ? '#f8fafc' : '#0f172a';
+      const textMuted = isDark ? '#94a3b8' : '#64748b';
+      const slotBg = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.12)';
+
+      const pre = state.matches[`${p}_pre`];
+      const q1 = state.matches[`${p}_q1`];
+      const q2 = state.matches[`${p}_q2`];
+      const q3 = state.matches[`${p}_q3`];
+      const q4 = state.matches[`${p}_q4`];
+      const s1 = state.matches[`${p}_s1`];
+      const s2 = state.matches[`${p}_s2`];
+      const fin = state.matches[`${p}_final`];
+      const third = state.matches[`${p}_third`];
+      const byeTeam = isDodge ? '4반' : '7반';
+      const preWinner = isDodge ? '2반' : '8반';
+      const preLoser = isDodge ? '8반' : '2반';
+
+      const drawNode = (m, x, y, w = 210, h = 80) => {
+        const t1Win = m.completed && m.winner === m.team1 && m.team1;
+        const t2Win = m.completed && m.winner === m.team2 && m.team2;
+        const strokeCol = m.completed ? accent : '#94a3b8';
+        const b1 = m.note1 === '부전승' ? ' [부전승]' : (m.note1 === '사전승' ? ' [사전승]' : '');
+        const b2 = m.note2 === '부전승' ? ' [부전승]' : (m.note2 === '사전승' ? ' [사전승]' : '');
+        const subText = m.date === '추후 확정' ? `${m.label}` : `${m.label} · ${m.date} ${m.period} (${m.origClass})`;
+
+        return `
+          <g transform="translate(${x}, ${y})">
+            <rect width="${w}" height="${h}" rx="12" fill="${cardBg}" stroke="${strokeCol}" stroke-width="${m.completed ? 2.2 : 1.3}" />
+            <text x="10" y="16" font-size="9.5" font-weight="800" fill="${m.completed ? accent : textMuted}">${subText}</text>
+            <rect x="8" y="23" width="${w - 16}" height="23" rx="6" fill="${t1Win ? accentSoft : slotBg}" />
+            <text x="14" y="38.5" font-size="11.5" font-weight="${t1Win ? '900' : '700'}" fill="${t1Win ? accent : textMain}">${t1Win ? '🏆 ' : ''}${m.team1 || 'TBD'}${b1}</text>
+            <text x="${w - 14}" y="38.5" text-anchor="end" font-size="11.5" font-weight="900" fill="${t1Win ? accent : textMuted}">${m.team1 ? m.score1 : '-'}</text>
+            <rect x="8" y="50" width="${w - 16}" height="23" rx="6" fill="${t2Win ? accentSoft : slotBg}" />
+            <text x="14" y="65.5" font-size="11.5" font-weight="${t2Win ? '900' : '700'}" fill="${t2Win ? accent : textMain}">${t2Win ? '🏆 ' : ''}${m.team2 || 'TBD'}${b2}</text>
+            <text x="${w - 14}" y="65.5" text-anchor="end" font-size="11.5" font-weight="900" fill="${t2Win ? accent : textMuted}">${m.team2 ? m.score2 : '-'}</text>
+          </g>
+        `;
+      };
+
+      const drawPrelimNode = (x, y, w = 182, h = 84) => {
+        const t1Win = pre.winner === '2반';
+        const t2Win = pre.winner === '8반';
+        return `
+          <g transform="translate(${x}, ${y})">
+            <rect width="${w}" height="${h}" rx="12" fill="${cardBg}" stroke="#10b981" stroke-width="2.4" />
+            <text x="10" y="17" font-size="10" font-weight="900" fill="#10b981">사전 경기 종료 · ${pre.winner} 승</text>
+            <rect x="8" y="25" width="${w - 16}" height="23" rx="6" fill="${t1Win ? 'rgba(16,185,129,0.18)' : slotBg}" />
+            <text x="14" y="40.5" font-size="12" font-weight="${t1Win ? '900' : '600'}" fill="${t1Win ? '#059669' : textMuted}">${t1Win ? '🏆 ' : ''}2반</text>
+            <rect x="${w - 42}" y="28.5" width="28" height="16" rx="5" fill="${t1Win ? '#10b981' : '#94a3b8'}" />
+            <text x="${w - 28}" y="40" text-anchor="middle" font-size="10" font-weight="900" fill="#ffffff">${t1Win ? '승' : '패'}</text>
+            <rect x="8" y="52" width="${w - 16}" height="23" rx="6" fill="${t2Win ? 'rgba(16,185,129,0.18)' : slotBg}" />
+            <text x="14" y="67.5" font-size="12" font-weight="${t2Win ? '900' : '600'}" fill="${t2Win ? '#059669' : textMuted}">${t2Win ? '🏆 ' : ''}8반</text>
+            <rect x="${w - 42}" y="55.5" width="28" height="16" rx="5" fill="${t2Win ? '#10b981' : '#94a3b8'}" />
+            <text x="${w - 28}" y="67" text-anchor="middle" font-size="10" font-weight="900" fill="#ffffff">${t2Win ? '승' : '패'}</text>
+          </g>
+        `;
+      };
+
+      const conn = (x1, y1, x2, y2, active) => {
+        const mx = (x1 + x2) / 2;
+        return `<path d="M ${x1} ${y1} H ${mx} V ${y2} H ${x2}" fill="none" stroke="${active ? accent : '#94a3b8'}" stroke-width="${active ? 2.5 : 1.5}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${active ? 'none' : '4 3'}" />`;
+      };
+
+      const qY = [34, 134, 234, 334];
+      const sY = [84, 284];
+      const fY = 184;
+      const mid = (y) => y + 40;
+
+      const champBadge = fin.completed && fin.winner
+        ? `<div class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-xs font-black text-amber-700 dark:text-amber-300">🏆 우승: ${fin.winner}</div>`
+        : '';
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-700/70 pb-3">
+            <div>
+              <h2 class="text-lg font-black flex items-center gap-2">${isDodge ? '🔥 피구 (4-2호 공인구)' : '🏐 빅발리볼'} 토너먼트 대진표 트리</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                사전 경기: <b>2반 vs 8반 (${preWinner} 승 / ${preLoser} 패)</b> · 부전승: <b>${byeTeam}</b> (8강 1경기 직행)
+              </p>
+            </div>
+            ${champBadge}
+          </div>
+
+          <div class="overflow-x-auto pb-2">
+            <div style="min-width: 980px;">
+              <svg viewBox="0 0 990 435" width="100%" height="435" class="block select-none">
+                <text x="103" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="#10b981">사전 경기</text>
+                <text x="342" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="${textMuted}">8강전</text>
+                <text x="598" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="${textMuted}">준결승 (4강)</text>
+                <text x="855" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="${accent}">결승전</text>
+
+                ${conn(194, 76, 237, mid(qY[0]) - 6, true)}
+                ${conn(447, mid(qY[0]), 493, mid(sY[0]), q1.completed)}
+                ${conn(447, mid(qY[1]), 493, mid(sY[0]), q2.completed)}
+                ${conn(447, mid(qY[2]), 493, mid(sY[1]), q3.completed)}
+                ${conn(447, mid(qY[3]), 493, mid(sY[1]), q4.completed)}
+                ${conn(703, mid(sY[0]), 750, mid(fY), s1.completed)}
+                ${conn(703, mid(sY[1]), 750, mid(fY), s2.completed)}
+
+                ${drawPrelimNode(12, 34)}
+                ${drawNode(q1, 237, qY[0])}
+                ${drawNode(q2, 237, qY[1])}
+                ${drawNode(q3, 237, qY[2])}
+                ${drawNode(q4, 237, qY[3])}
+                ${drawNode(s1, 493, sY[0])}
+                ${drawNode(s2, 493, sY[1])}
+                ${drawNode(fin, 750, fY)}
+              </svg>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+            <div class="rounded-2xl p-3.5 bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70">
+              <div class="text-[11px] font-black text-slate-500 dark:text-slate-400 mb-1">✅ 사전 경기 &amp; 부전승</div>
+              <div class="text-xs sm:text-sm font-bold flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300/70 dark:border-slate-700">2반 vs 8반 → <b class="text-emerald-600 dark:text-emerald-400">${preWinner} 승</b></span>
+                <span class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300/70 dark:border-slate-700">부전승 → <b class="${isDodge ? 'text-orange-500' : 'text-blue-500'}">${byeTeam}</b></span>
+              </div>
+            </div>
+
+            <div class="rounded-2xl p-3.5 bg-amber-500/10 border border-amber-400/40">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-black text-amber-700 dark:text-amber-300">🥉 3·4위전 (${third.date} ${third.period} · ${third.origClass})</span>
+                <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">${third.completed ? '종료 ✓' : '대기'}</span>
+              </div>
+              <div class="text-xs sm:text-sm font-black flex items-center justify-between bg-white/80 dark:bg-slate-900/70 rounded-xl px-3 py-1.5">
+                <span class="${third.winner === third.team1 && third.team1 ? 'text-amber-600 dark:text-amber-400' : ''}">${third.team1 || '4강 1경기 패자'}</span>
+                <span class="text-slate-400 text-xs">${third.completed ? `${third.score1} : ${third.score2}` : 'VS'}</span>
+                <span class="${third.winner === third.team2 && third.team2 ? 'text-amber-600 dark:text-amber-400' : ''}">${third.team2 || '4강 2경기 패자'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 경기 일정 탭
+    // =========================================================================
+    function renderSchedule() {
+      document.querySelectorAll('.sched-filter').forEach(btn => {
+        const active = btn.dataset.sfilter === scheduleFilter;
+        btn.className = active
+          ? 'sched-filter px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition'
+          : 'sched-filter px-3 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition';
+      });
+
+      const container = document.getElementById('scheduleTimeline');
+      const groups = {};
+      SCHEDULE_ORDER.forEach(id => {
+        const m = state.matches[id];
+        if (scheduleFilter !== 'all' && m.sport !== scheduleFilter) return;
+        if (!groups[m.dayLabel]) groups[m.dayLabel] = [];
+        groups[m.dayLabel].push(m);
+      });
+
+      container.innerHTML = Object.entries(groups).map(([dayLabel, list]) => `
+        <div class="glass rounded-3xl p-4 sm:p-5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/70 pb-2.5">
+            <h3 class="text-sm sm:text-base font-black">${dayLabel}</h3>
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">${list.length}경기</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${list.map(m => {
+              const isDodge = m.sport === 'dodgeball';
+              const canPlay = m.team1 && m.team2;
+              const badgeColor = isDodge ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300' : 'bg-blue-500/15 text-blue-700 dark:text-blue-300';
+              return `
+                <div class="rounded-2xl p-3.5 bg-white/85 dark:bg-slate-900/75 border ${m.completed ? 'border-emerald-400/80' : 'border-slate-200/80 dark:border-slate-800'} flex flex-col justify-between gap-2.5 shadow-sm">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-black ${badgeColor}">${isDodge ? '🔥 피구' : '🏐 빅발리볼'} · ${m.label}</span>
+                    ${m.completed ? '<span class="text-[11px] font-black text-emerald-600 dark:text-emerald-400">종료 ✓</span>' : `<span class="text-[11px] font-bold text-slate-400">${m.period}</span>`}
+                  </div>
+                  <div class="space-y-1.5">
+                    ${[1, 2].map(slot => {
+                      const t = slot === 1 ? m.team1 : m.team2;
+                      const sc = slot === 1 ? m.score1 : m.score2;
+                      const win = m.completed && m.winner === t && t;
+                      return `
+                        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl ${win ? 'bg-emerald-500/15 border border-emerald-400/50' : 'bg-slate-100/80 dark:bg-slate-800/80'}">
+                          <span class="text-sm font-black ${win ? 'text-emerald-600 dark:text-emerald-400' : !t ? 'text-slate-400' : ''}">${win ? '🏆 ' : ''}${t || 'TBD'}</span>
+                          <div class="flex items-center gap-1">
+                            ${isAdmin && canPlay && !m.completed ? `
+                              <button data-id="${m.id}" data-slot="${slot}" data-d="-1" class="sc-btn w-6 h-6 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs font-black">-</button>
+                              <span class="w-6 text-center text-sm font-black">${sc}</span>
+                              <button data-id="${m.id}" data-slot="${slot}" data-d="1" class="sc-btn w-6 h-6 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-xs font-black">+</button>
+                            ` : `<span class="text-sm font-black ${win ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}">${t ? sc : '-'}</span>`}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <span>${m.time}</span><span>${m.origClass}</span>
+                  </div>
+                  ${isAdmin ? `
+                    <div class="pt-1">
+                      ${m.completed
+                        ? `<button data-reopen="${m.id}" class="reopen-btn w-full py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold">점수 수정 / 재개</button>`
+                        : `<button data-finish="${m.id}" class="finish-btn w-full py-1.5 rounded-xl text-[11px] font-extrabold text-white ${canPlay ? (isDodge ? 'bg-orange-500 hover:bg-orange-600' : 'bg-blue-600 hover:bg-blue-700') : 'bg-slate-300 dark:bg-slate-700 cursor-not-allowed'}" ${canPlay ? '' : 'disabled'}>경기 종료 (승자 확정)</button>`
+                      }
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      // 예비 시간 안내 카드 추가
+      container.innerHTML += `
+        <div class="glass rounded-3xl p-4 sm:p-5 border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-black">1/6(수) 5교시</span>
+            <div>
+              <div class="text-sm font-black">예비 시간 (지연 경기 보충 · 시상)</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">13:40~14:30 · 원래수업 102</div>
+            </div>
+          </div>
+          <span class="text-xl">🏅</span>
+        </div>
+      `;
+
+      container.querySelectorAll('.sc-btn').forEach(btn => {
+        btn.onclick = () => {
+          const match = state.matches[btn.dataset.id];
+          const key = btn.dataset.slot === '1' ? 'score1' : 'score2';
+          match[key] = Math.max(0, (Number(match[key]) || 0) + Number(btn.dataset.d));
+          saveState(); renderSchedule();
+        };
+      });
+      container.querySelectorAll('.finish-btn').forEach(btn => { btn.onclick = () => finalizeMatch(btn.dataset.finish); });
+      container.querySelectorAll('.reopen-btn').forEach(btn => { btn.onclick = () => reopenMatch(btn.dataset.reopen); });
+    }
+
+    // =========================================================================
+    // 종합 순위 탭
+    // =========================================================================
+    function getPlacements(p) {
+      const res = {};
+      const f = state.matches[`${p}_final`];
+      if (f && f.completed && f.winner) { res[f.winner] = 1; res[f.winner === f.team1 ? f.team2 : f.team1] = 2; }
+      const t = state.matches[`${p}_third`];
+      if (t && t.completed && t.winner) { res[t.winner] = 3; res[t.winner === t.team1 ? t.team2 : t.team1] = 4; }
+      return res;
+    }
+
+    function ptsForRank(r) {
+      if (r === 1) return Number(state.pointsConfig.first) || 0;
+      if (r === 2) return Number(state.pointsConfig.second) || 0;
+      if (r === 3) return Number(state.pointsConfig.third) || 0;
+      if (r === 4) return Number(state.pointsConfig.fourth) || 0;
+      return 0;
+    }
+
+    function renderRanking() {
+      ['pt1', 'pt2', 'pt3', 'pt4'].forEach((id, i) => {
+        const key = ['first', 'second', 'third', 'fourth'][i];
+        const el = document.getElementById(id);
+        el.value = state.pointsConfig[key]; el.disabled = !isAdmin;
+      });
+
+      const dRanks = getPlacements('d');
+      const vRanks = getPlacements('v');
+      const classes = ['1반', '2반', '3반', '4반', '5반', '6반', '7반', '8반', '9반'];
+      const rows = classes.map(name => {
+        const dr = dRanks[name] || null, vr = vRanks[name] || null;
+        const dp = ptsForRank(dr), vp = ptsForRank(vr);
+        return { name, dr, vr, dp, vp, total: dp + vp };
+      }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+
+      const maxPts = Math.max(1, ...rows.map(r => r.total));
+      const medals = ['🥇', '🥈', '🥉'];
+      document.getElementById('podiumGrid').innerHTML = rows.slice(0, 3).map((r, i) => `
+        <div class="glass rounded-3xl p-4 flex items-center justify-between border ${i === 0 ? 'border-amber-400/70' : 'border-slate-200/70 dark:border-slate-700/70'}">
+          <div class="flex items-center gap-3">
+            <span class="text-3xl">${medals[i]}</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${r.total > 0 ? `종합 ${i + 1}위` : '집계 대기'}</div>
+              <div class="text-xl font-black">${r.total > 0 ? r.name : '-'}</div>
+            </div>
+          </div>
+          <div class="text-xl font-black">${r.total}<span class="text-xs font-bold text-slate-400 ml-0.5">점</span></div>
+        </div>
+      `).join('');
+
+      const rankBadge = r => r ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-slate-200/80 dark:bg-slate-700">${r}위</span>` : '<span class="text-xs text-slate-400">-</span>';
+      document.getElementById('rankingTbody').innerHTML = rows.map((r, idx) => `
+        <tr class="hover:bg-slate-500/5 transition">
+          <td class="px-4 py-3 text-center font-black">${r.total > 0 ? idx + 1 : '-'}</td>
+          <td class="px-4 py-3 font-black">${r.name}</td>
+          <td class="px-4 py-3 text-center">${rankBadge(r.dr)} <div class="text-[11px] font-bold text-orange-500 mt-0.5">${r.dp}점</div></td>
+          <td class="px-4 py-3 text-center">${rankBadge(r.vr)} <div class="text-[11px] font-bold text-blue-500 mt-0.5">${r.vp}점</div></td>
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-2.5">
+              <div class="flex-1 h-3 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="bar-fill h-full bg-gradient-to-r from-orange-500 to-blue-600 rounded-full" style="width:${Math.round((r.total / maxPts) * 100)}%"></div>
+              </div>
+              <span class="w-12 text-right font-black text-xs">${r.total}점</span>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 응원 보드 탭
+    // =========================================================================
+    function renderCheerFeed() {
+      updateCheerBadge();
+      const list = document.getElementById('cheerFeedList');
+      const sorted = [...cheers].sort((a, b) => cheerNewestFirst ? (b.ts - a.ts) : (a.ts - b.ts));
+      document.getElementById('cheerSortBtn').textContent = cheerNewestFirst ? '최신순 ↓' : '오래된순 ↑';
+
+      if (sorted.length === 0) {
+        list.innerHTML = `<div class="text-center py-14 text-xs font-bold text-slate-400">아직 등록된 응원 메시지가 없어요. 첫 번째 응원을 남겨주세요!</div>`;
+        return;
+      }
+
+      list.innerHTML = sorted.map(c => `
+        <div class="rounded-2xl p-3.5 bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3 shadow-sm">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${CLASS_COLORS[c.className] || 'bg-slate-600 text-white'}">[${escapeHtml(c.className)}]</span>
+              <span class="text-xs font-black text-slate-900 dark:text-white">${escapeHtml(c.name)}</span>
+              <span class="text-[10px] font-semibold text-slate-400">${formatTime(c.ts)}</span>
+            </div>
+            <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 break-words">${escapeHtml(c.text)}</p>
+          </div>
+          ${isAdmin ? `<button data-del-cheer="${c.id}" class="del-cheer-btn shrink-0 px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[10px] font-black">삭제</button>` : ''}
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.del-cheer-btn').forEach(btn => { btn.onclick = () => deleteCheerMessage(btn.dataset.delCheer); });
+    }
+
+    // =========================================================================
+    // 이벤트 바인딩
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach(btn => { btn.onclick = () => { activeTab = btn.dataset.tab; renderAll(); }; });
+    document.querySelectorAll('.sched-filter').forEach(btn => { btn.onclick = () => { scheduleFilter = btn.dataset.sfilter; renderSchedule(); }; });
+
+    document.getElementById('treeFilterAllBtn').onclick = () => { treeFilter = 'all'; renderTreeTab(); };
+    document.getElementById('treeFilterDodgeBtn').onclick = () => { treeFilter = 'dodgeball'; renderTreeTab(); };
+    document.getElementById('treeFilterVolleyBtn').onclick = () => { treeFilter = 'bigvolley'; renderTreeTab(); };
+    document.getElementById('printTreeBtn').onclick = () => window.print();
+
+    const cheerTextInput = document.getElementById('cheerTextInput');
+    cheerTextInput.addEventListener('input', () => {
+      document.getElementById('cheerCharCount').textContent = `${cheerTextInput.value.length} / 100`;
+    });
+    document.getElementById('cheerForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const className = document.getElementById('cheerClassSelect').value;
+      const name = document.getElementById('cheerNameInput').value.trim();
+      const text = cheerTextInput.value.trim();
+      if (!name || !text) { showToast('실명과 응원 메시지를 모두 입력해 주세요.', 'warning'); return; }
+      addCheerMessage(className, name, text);
+      cheerTextInput.value = '';
+      document.getElementById('cheerCharCount').textContent = '0 / 100';
+      showToast(`[${className}] ${name}님의 응원이 전광판에 올라갔습니다!`, 'success');
+    });
+    document.getElementById('cheerSortBtn').onclick = () => { cheerNewestFirst = !cheerNewestFirst; renderCheerFeed(); };
+
+    document.getElementById('themeToggleBtn').onclick = () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      document.getElementById('themeIcon').textContent = dark ? '☀️' : '🌙';
+      if (activeTab === 'tree') renderTreeTab();
+    };
+
+    const pinModal = document.getElementById('pinModal');
+    const pinInput = document.getElementById('pinInput');
+    document.getElementById('adminToggleBtn').onclick = () => {
+      if (isAdmin) { isAdmin = false; renderAll(); showToast('학생 뷰로 전환되었습니다.', 'info'); }
+      else { pinInput.value = ''; pinModal.classList.remove('hidden'); pinModal.classList.add('flex'); setTimeout(() => pinInput.focus(), 100); }
+    };
+    document.getElementById('pinCancelBtn').onclick = () => { pinModal.classList.add('hidden'); pinModal.classList.remove('flex'); };
+    document.getElementById('pinSubmitBtn').onclick = () => {
+      if (pinInput.value === ADMIN_PIN) {
+        isAdmin = true; pinModal.classList.add('hidden'); pinModal.classList.remove('flex');
+        renderAll(); showToast('관리자 모드가 활성화되었습니다.', 'success');
+      } else showToast('PIN 번호가 일치하지 않습니다.', 'error');
+    };
+
+    document.getElementById('saveCheerBtn').onclick = () => {
+      const v = document.getElementById('cheerMessageInput').value.trim();
+      if (!v) return;
+      state.cheerMessage = v; saveState(); renderMarquee();
+      showToast('전광판 공지 문구가 반영되었습니다.', 'success');
+    };
+
+    ['pt1', 'pt2', 'pt3', 'pt4'].forEach((id, i) => {
+      const key = ['first', 'second', 'third', 'fourth'][i];
+      document.getElementById(id).addEventListener('input', e => {
+        if (!isAdmin) return;
+        state.pointsConfig[key] = Math.max(0, parseInt(e.target.value, 10) || 0);
+        saveState(); renderRanking();
+      });
+    });
+
+    document.getElementById('resetAllBtn').onclick = () => {
+      openConfirm('전체 초기화', '모든 경기 점수와 공지 문구를 초기 상태로 되돌릴까요?', () => {
+        state = createInitialState(); saveState(); renderAll();
+        showToast('초기화되었습니다.', 'info');
+      });
+    };
+
+    document.getElementById('confirmCancelBtn').onclick = closeConfirm;
+    document.getElementById('confirmOkBtn').onclick = () => { const cb = confirmCallback; closeConfirm(); if (cb) cb(); };
+
+    // 시작
+    renderAll();
+    initFirebaseIfConfigured();
+  </script>
+</body>
+</html>
